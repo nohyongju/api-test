@@ -1,8 +1,10 @@
 import hashlib
 import json
+import logging
 import random
 import time
 import requests
+from datetime import datetime
 from pathlib import Path
 
 ES_URL = "http://localhost:9200"
@@ -12,18 +14,21 @@ BULK_URL = f"{ES_URL}/{INDEX_NAME}/_bulk"
 HEADERS = {"Content-Type": "application/x-ndjson"}
 
 # ── 설정 ──────────────────────────────────────────────
-DATA_DIR = Path("D:/dataset/archive")       # 텍스트 파일 디렉토리
-TARGET_FILES = ["origin87.txt", "나머지.txt"]              # 특정 파일만 처리할 경우 파일명 입력 (예: ["origin66.txt", "origin67.txt"]), 비워두면 전체 실행
+DATA_DIR = Path("D:/dataset/set")       # 텍스트 파일 디렉토리
+TARGET_FILES = ["9_1000만.txt"]  # 특정 파일만 처리할 경우 파일명 입력 (예: ["origin66.txt", "origin67.txt"]), 비워두면 전체 실행
 MESSAGES_PER_TALK = 1000                    # 대화방당 메시지 수 (조절 가능)
-MAX_TALKS = 0                               # 생성할 최대 대화방 수 (0이면 무제한)
+MAX_TALKS = 10000                           # 생성할 최대 대화방 수 (0이면 무제한)
 BATCH_SIZE = 500                            # 한 번에 전송할 doc 수
-TALK_ID_PREFIX = "file-talk"
+TALK_ID_PREFIX = "file-talk-03"
 
 TENANT_ID = "cowork"
 APP_CHANNEL_ID = "pc"
 PARTITION_IDS = ["data01", "data02", "data03", "data04", "data05"]
 USER_POOL = [f"adminuser{i:03d}" for i in range(1, 201)]  # adminuser001 ~ adminuser200
 # ─────────────────────────────────────────────────────
+
+LOG_FILE = f"fail_{datetime.now().strftime('%Y%m%d_%H%M%S')}.log"
+logging.basicConfig(filename=LOG_FILE, level=logging.ERROR, format="%(message)s")
 
 
 def pick_talk_users() -> tuple[list[str], str]:
@@ -106,11 +111,21 @@ def send_bulk(actions: list[str]) -> tuple[int, int]:
     body = "\n".join(actions) + "\n"
     resp = requests.post(BULK_URL, headers=HEADERS, data=body.encode("utf-8"), timeout=30)
     if not resp.ok:
-        print(f"  [ERROR] status={resp.status_code}\n{resp.text[:2000]}")
+        msg = f"[ERROR] status={resp.status_code}\n{resp.text[:2000]}"
+        print(f"  {msg}")
+        logging.error(msg)
     resp.raise_for_status()
     result = resp.json()
-    success = sum(1 for item in result["items"] if list(item.values())[0].get("result") in ("created", "updated"))
-    fail = len(result["items"]) - success
+    success = 0
+    fail = 0
+    for item in result["items"]:
+        op, detail = next(iter(item.items()))
+        if detail.get("result") in ("created", "updated"):
+            success += 1
+        else:
+            fail += 1
+            msg = f"[FAIL] op={op} | _id={detail.get('_id')} | status={detail.get('status')} | error={detail.get('error')}"
+            logging.error(msg)
     return success, fail
 
 
@@ -187,6 +202,7 @@ def main():
 
                     msg_buf = []
                     print(f"  talk {talk_idx} ({title}) 생성 완료 — 메시지 {MESSAGES_PER_TALK}개")
+                    time.sleep(1)
 
             # 파일 끝 남은 줄 처리
             if msg_buf:
@@ -214,6 +230,7 @@ def main():
                         actions = []
 
                 print(f"  talk {talk_idx} ({title}) 생성 완료 — 메시지 {len(msg_buf)}개")
+                time.sleep(1)
 
         # 파일 단위 남은 actions flush
         if actions:
@@ -230,6 +247,8 @@ def main():
     print(f"총 TALK    : {talk_idx}")
     print(f"총 SUCCESS : {total_success}")
     print(f"총 FAIL    : {total_fail}")
+    if total_fail:
+        print(f"LOG        : {LOG_FILE}")
 
 
 if __name__ == "__main__":
