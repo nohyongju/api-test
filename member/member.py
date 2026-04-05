@@ -5,10 +5,7 @@ import random
 
 API_URL = "http://localhost:8040/members"
 TOTAL_COUNT = 200
-ATTIC_USER = "admin"
-
-MIN_ASSIGNEE = 1
-MAX_ASSIGNEE = 100
+ATTIC_USER = "worker01"
 
 HEADERS = {
     "Content-Type": "application/json",
@@ -17,12 +14,11 @@ HEADERS = {
 }
 
 def generate_payload(index: int):
-    assignee_count = random.randint(MIN_ASSIGNEE, MAX_ASSIGNEE)
 
     return {
         "name": f"내부{index}",
         "userId": f"bulk{index:03d}",  # 01000000001
-        "password" : "1",
+        "password" : "tmvprxmfk1!",
         "roleGroupId" : "ADMIN"
     }
 

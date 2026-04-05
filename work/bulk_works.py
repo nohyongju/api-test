@@ -5,8 +5,8 @@ import threading
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 API_URL = "http://localhost:8040/works"
-TOTAL_COUNT = 1000
-ATTIC_USER = "worker11"
+TOTAL_COUNT = 10000
+ATTIC_USER = "worker01"
 MAX_WORKERS = 20  # 동시 요청 수 (서버 부하에 따라 조절)
 
 HEADERS = {
@@ -14,7 +14,7 @@ HEADERS = {
     "X-Attic-User": ATTIC_USER,
 }
 
-ASSIGNEE_POOL = [f"worker{i:02d}" for i in range(1, 12)]  # worker01 ~ worker11
+ASSIGNEE_POOL = [f"bulk{i:02d}" for i in range(1, 12)]  # worker01 ~ worker11
 
 REQUESTER_ID = "7f0e003e-c419-4710-b659-0ed304d09dcb"
 
@@ -58,10 +58,6 @@ def generate_payload(index: int) -> dict:
         "content": random.choice(CONTENTS),
         "status": random.choice(STATUSES),
         "priority": random.choice(PRIORITIES),
-        "requester": {
-            "id": REQUESTER_ID,
-            "userType": "customer"
-        },
         "assignee": {
             "id": random.choice(ASSIGNEE_POOL),
             "userType": "agent"
